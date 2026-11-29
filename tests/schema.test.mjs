@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
 
-const sources = await Promise.all(['warnings', 'rcd', 'schema', 'layout', 'share', 'panel', 'app'].map((name) =>
+const sources = await Promise.all(['warnings', 'rcd', 'schema', 'layout', 'share', 'panel', 'app', 'drag'].map((name) =>
    readFile(new URL(`../src/js/${name}.js`, import.meta.url), 'utf8')));
 const readSchema = async (version) => JSON.parse(await readFile(
    new URL(`../schemas/groepenkaart-v${version}.schema.json`, import.meta.url), 'utf8'));
@@ -462,6 +462,7 @@ function setupApp(stored = null, hash = '', confirmAnswer = true, rcdFirst = nul
    });
    vm.runInContext(sources[4], context);
    vm.runInContext(sources[5], context);
+   vm.runInContext(sources[7], context);
    vm.runInContext(sources[6], context);
    const findAll = (root, predicate, found = []) => {
       if (predicate(root)) found.push(root);

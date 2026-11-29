@@ -103,6 +103,15 @@
       return fallback;
    }
 
+   /**
+    * Where a module of the given width lands when dropped at rail/slot: the slot is clamped so the module stays on the
+    * rail, and fits tells whether that place is free. The module itself (ignoreId) never blocks the place.
+    */
+   function drop(box, items, rail, slot, width, ignoreId) {
+      const clamped = Math.max(1, Math.min(slot, box.railWidth - width + 1));
+      return { rail: rail, slot: clamped, fits: fits(box, items, rail, clamped, width, ignoreId) };
+   }
+
    /** Items that would no longer fit if the box got the given size. */
    function outside(items, rails, railWidth) {
       return items.filter(function (item) { return item.rail > rails || item.slot + item.width - 1 > railWidth; });
@@ -142,6 +151,6 @@
    }
 
    window.GroepenkaartLayout = {
-      itemAt: itemAt, fits: fits, freeRun: freeRun, nextFree: nextFree, move: move, outside: outside, sortByPosition: sortByPosition, rows: rows, compactRows: compactRows
+      itemAt: itemAt, fits: fits, freeRun: freeRun, nextFree: nextFree, move: move, drop: drop, outside: outside, sortByPosition: sortByPosition, rows: rows, compactRows: compactRows
    };
 })();

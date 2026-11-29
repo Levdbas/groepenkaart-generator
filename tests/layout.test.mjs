@@ -97,3 +97,13 @@ test('outside lists the modules that no longer fit a smaller box, and sortByPosi
    assert.deepEqual(layout.sortByPosition(items).map((entry) => entry.id), ['c', 'b', 'a']);
    assert.deepEqual(items.map((entry) => entry.id), ['a', 'b', 'c'], 'the input is not changed');
 });
+
+test('drop clamps the slot onto the rail and reports whether the place is free', () => {
+   const items = [item('a', 1, 1), item('b', 1, 4, 2)];
+   assert.deepEqual(plain(layout.drop(box, items, 1, 2, 2)), { rail: 1, slot: 2, fits: true });
+   assert.deepEqual(plain(layout.drop(box, items, 1, 3, 2)), { rail: 1, slot: 3, fits: false }, 'overlaps b');
+   assert.deepEqual(plain(layout.drop(box, items, 2, 6, 3)), { rail: 2, slot: 4, fits: true }, 'pulled back onto the rail');
+   assert.deepEqual(plain(layout.drop(box, items, 2, 0, 1)), { rail: 2, slot: 1, fits: true });
+   assert.equal(layout.drop(box, items, 1, 1, 1, 'a').fits, true, 'a module does not block itself');
+   assert.equal(layout.drop({ rails: 1, railWidth: 2 }, [], 1, 1, 3).fits, false, 'wider than the rail');
+});

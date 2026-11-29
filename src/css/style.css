@@ -515,6 +515,11 @@ textarea {
   border-radius: 4px;
 }
 
+/* One row, so a drop preview can overlap the modules instead of pushing them down. */
+.din-rail-slots > * {
+  grid-row: 1;
+}
+
 .din-slot,
 .din-module {
   min-width: 0;
@@ -570,6 +575,63 @@ textarea {
   z-index: 1;
   border-color: #111;
   box-shadow: 0 0 0 3px #ffbf47;
+  /* A finger scrolls the panel; only the selected module is dragged on touch. */
+  touch-action: none;
+}
+
+.din-module {
+  cursor: grab;
+}
+
+/* Dragging a module: the module follows the pointer, slightly tilted; the card under it glows green or red. */
+body.is-dragging,
+body.is-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.din-module.is-drag-source {
+  opacity: 0.35;
+}
+
+.din-module.din-drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  margin: 0;
+  background: #fff;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 35%);
+  transform: rotate(4deg);
+  pointer-events: none;
+}
+
+.din-drop-preview {
+  z-index: 2;
+  border: 2px solid;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.din-drop-preview.is-valid {
+  background: rgb(31 157 85 / 30%);
+  border-color: #1f9d55;
+}
+
+.din-drop-preview.is-invalid {
+  background: rgb(214 48 39 / 30%);
+  border-color: #d63027;
+}
+
+.box.is-drop-valid {
+  border-color: #1f9d55;
+  box-shadow: 0 0 12px 2px rgb(31 157 85 / 30%);
+}
+
+.box.is-drop-invalid {
+  border-color: #d63027;
+  box-shadow:
+    0 0 0 2px #d63027,
+    0 0 18px 4px rgb(214 48 39 / 55%);
 }
 
 .din-module-stripe {

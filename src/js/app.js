@@ -13,6 +13,7 @@
    const limits = schema.boxLimits;
    const layout = window.GroepenkaartLayout;
    const panel = window.GroepenkaartPanel;
+   const drag = window.GroepenkaartDrag;
    const rcdHelpers = window.GroepenkaartRcd;
    const specialInstallationTypes = schema.specialInstallationTypes;
    const share = window.GroepenkaartShare;
@@ -1021,6 +1022,46 @@
       focusModule(module.id);
    }
 
+   // Moves a dragged module to a free place, in the same box or in another one.
+   function dropModule(id, boxId, rail, slot) {
+      const module = findModule(id);
+      const box = findBox(boxId);
+      if (!module || !box || (module.boxId === box.id && module.rail === rail && module.slot === slot)) return;
+      const snapshot = clone(state);
+      if (module.boxId !== box.id) {
+         const from = findBox(module.boxId);
+         from.moduleIds = from.moduleIds.filter(function (moduleId) { return moduleId !== module.id; });
+         box.moduleIds.push(module.id);
+         module.boxId = box.id;
+      }
+      module.rail = rail;
+      module.slot = slot;
+      sortBox(box);
+      try {
+         serializeState(state);
+      } catch (error) {
+         state = snapshot;
+         alert('Module niet verplaatst: ' + error.message);
+         render();
+         return;
+      }
+      selectedId = module.id;
+      update();
+      focusModule(module.id);
+   }
+
+   drag.attach(boxesEl, {
+      info: function (id) {
+         const module = findModule(id);
+         return module && module.boxId ? { width: moduleWidth(module) } : null;
+      },
+      target: function (id, boxId, rail, slot) {
+         const box = findBox(boxId);
+         return layout.drop(box, layoutItems(box), rail, slot, moduleWidth(findModule(id)), id);
+      },
+      drop: dropModule
+   });
+
    // The copy keeps type, width, protection and settings, gets a new number and goes into the next free place.
    function duplicateModule(box, module) {
       const position = layout.nextFree(box, layoutItems(box), module.id, moduleWidth(module));
@@ -1117,7 +1158,7 @@
    function renderActionBar(box) {
       const module = selectedId && boxModules(box).find(function (candidate) { return candidate.id === selectedId; });
       if (!module) {
-         return el('p', { className: 'panel-hint', text: 'Klik op + om een module toe te voegen. Klik op een module om hem te selecteren en nog een keer om hem te bewerken.' });
+         return el('p', { className: 'panel-hint', text: 'Klik op + om een module toe te voegen. Klik op een module om hem te selecteren en nog een keer om hem te bewerken. Sleep een module om hem te verplaatsen, ook naar een andere kast (op een touchscreen eerst selecteren).' });
       }
       const items = layoutItems(box);
       return el('div', { className: 'panel-actions', role: 'toolbar', 'aria-label': 'Acties voor ' + moduleLabel(module) }, [
