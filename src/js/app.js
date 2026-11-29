@@ -7,6 +7,8 @@
    const SKIP_EMPTY_ROWS_KEY = 'groepenkaart:skip-empty-rows';
    const SHOW_VISUAL_KEY = 'groepenkaart:show-visual';
    const EXPERT_MODE_KEY = 'groepenkaart:expert-mode';
+   const LABEL_WIDTH_KEY = 'groepenkaart:label-module-width';
+   const LABEL_GAP_KEY = 'groepenkaart:label-gap';
    const warnings = window.GroepenkaartWarnings;
    const schema = window.GroepenkaartSchema;
    const moduleTypes = schema.moduleTypes;
@@ -14,6 +16,7 @@
    const layout = window.GroepenkaartLayout;
    const panel = window.GroepenkaartPanel;
    const drag = window.GroepenkaartDrag;
+   const labels = window.GroepenkaartLabels;
    const rcdHelpers = window.GroepenkaartRcd;
    const specialInstallationTypes = schema.specialInstallationTypes;
    const share = window.GroepenkaartShare;
@@ -40,6 +43,10 @@
    let skipEmptyRows = loadPrintOption(SKIP_EMPTY_ROWS_KEY);
    let showVisual = loadPrintOption(SHOW_VISUAL_KEY);
    let expertMode = loadExpertMode();
+   let labelOptions = {
+      moduleWidth: loadLabelNumber(LABEL_WIDTH_KEY, labels.limits.defaultModuleWidth, labels.limits.minModuleWidth, labels.limits.maxModuleWidth),
+      gap: loadLabelNumber(LABEL_GAP_KEY, labels.limits.defaultGap, labels.limits.minGap, labels.limits.maxGap)
+   };
    let selectedId = null;
    let dialogState = null;
 
@@ -116,6 +123,15 @@
          return localStorage.getItem(key) === 'true';
       } catch (e) {
          return false;
+      }
+   }
+
+   function loadLabelNumber(key, fallback, min, max) {
+      try {
+         const value = parseFloat(localStorage.getItem(key));
+         return Number.isFinite(value) && value >= min && value <= max ? value : fallback;
+      } catch (e) {
+         return fallback;
       }
    }
 
@@ -351,6 +367,32 @@
          return {
             id: box.id, number: box.number, name: box.name, supply: box.supply, groups: groups, rows: rows,
             visual: showVisual ? boxPanel(box) : null
+         };
+      });
+   }
+
+   // The boxes with one label per placed module and the warning cards, colored and numbered like the group card.
+   function labelBoxes() {
+      const lookup = rcdHelpers.index(rcdViews());
+      const printed = printBoxes();
+      return state.boxes.map(function (box, index) {
+         return {
+            number: box.number, name: box.name, rails: box.rails, railWidth: box.railWidth,
+            // The installations of the box and of the boxes it feeds, like the legend of the PDF.
+            warnings: warnings.legendFor(printed[index], printed).warnings.map(function (warning) { return warning.id; }),
+            items: boxModules(box).map(function (module) {
+               const group = groupView(module);
+               const entry = lookup[group.rcdId] || (isProtective(module) ? lookup[module.id] : null);
+               const phases = state.phaseEnabled
+                  ? rcdHelpers.groupPhases(group, moduleTypes.allPhases(group.type) ? null : entry && entry.rcd) : [];
+               return {
+                  rail: module.rail, slot: module.slot, width: moduleWidth(module),
+                  text: entry ? rcdHelpers.cellText(group.number, entry, rcdFirst) : group.number,
+                  description: group.description,
+                  color: entry ? entry.rcd.color : isMains(module) ? module.color || null : null,
+                  phases: phases
+               };
+            })
          };
       });
    }
@@ -1695,21 +1737,15 @@
 
    moduleDialogEl.addEventListener('close', function () { dialogState = null; });
 
-   // Returns null without boxes; args is null when a warning image is not loaded, so only printing is possible.
-   function preparePdf() {
-      if (!state.boxes.length) {
-         alert('Voeg eerst een kast toe.');
-         return null;
-      }
-      const qr = state.qrEnabled ? share.qr(shareUrl()) : null;
-      const active = activeWarnings();
-      let missingImage = false;
-      // One canvas per warning definition, so every page can draw the cards it needs.
-      const warningImages = typeof document.querySelectorAll !== 'function' ? [] : warnings.definitions.map(function (definition) {
+   // One canvas per warning definition (null for inactive ones), so every page can draw the cards it needs.
+   // missing is set when an active warning's image is not loaded.
+   function warningCanvases(active) {
+      let missing = false;
+      const images = typeof document.querySelectorAll !== 'function' ? [] : warnings.definitions.map(function (definition) {
          if (!active.includes(definition.id)) return null;
          const image = document.querySelector('.print-warning img[data-warning="' + definition.id + '"]');
          if (!image || !image.complete || !image.naturalWidth) {
-            missingImage = true;
+            missing = true;
             return null;
          }
          const canvas = document.createElement('canvas');
@@ -1720,7 +1756,20 @@
          canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
          return canvas;
       });
-      if (missingImage) return { args: null };
+      return { images: images, missing: missing };
+   }
+
+   // Returns null without boxes; args is null when a warning image is not loaded, so only printing is possible.
+   function preparePdf() {
+      if (!state.boxes.length) {
+         alert('Voeg eerst een kast toe.');
+         return null;
+      }
+      const qr = state.qrEnabled ? share.qr(shareUrl()) : null;
+      const active = activeWarnings();
+      const canvases = warningCanvases(active);
+      const warningImages = canvases.images;
+      if (canvases.missing) return { args: null };
       return { args: [printBoxes(), active, rcdViews(), state.phaseEnabled, qr, rcdFirst, warningImages, state.generalInfo] };
    }
 
@@ -1729,6 +1778,33 @@
       if (!prepared) return;
       if (!prepared.args || !window.GroepenkaartPdf || !window.GroepenkaartPdf.download.apply(null, prepared.args)) {
          window.print();
+      }
+   });
+
+   const labelWidthEl = document.getElementById('label-module-width');
+   const labelGapEl = document.getElementById('label-gap');
+   labelWidthEl.value = String(labelOptions.moduleWidth);
+   labelGapEl.value = String(labelOptions.gap);
+
+   // Invalid or out-of-range input falls back to the value in use.
+   function bindLabelOption(node, name, storageKey, min, max) {
+      node.addEventListener('change', function () {
+         const value = Number(node.value);
+         if (node.value === '' || !Number.isFinite(value) || value < min || value > max) {
+            node.value = String(labelOptions[name]);
+            return;
+         }
+         labelOptions[name] = value;
+         savePrintOption(storageKey, value);
+      });
+   }
+
+   bindLabelOption(labelWidthEl, 'moduleWidth', LABEL_WIDTH_KEY, labels.limits.minModuleWidth, labels.limits.maxModuleWidth);
+   bindLabelOption(labelGapEl, 'gap', LABEL_GAP_KEY, labels.limits.minGap, labels.limits.maxGap);
+
+   document.getElementById('download-labels').addEventListener('click', function () {
+      if (!labels.download(labelBoxes(), labelOptions, warningCanvases(activeWarnings()).images)) {
+         alert('Er zijn geen modules of waarschuwingen in een kast om etiketten van te maken.');
       }
    });
 
