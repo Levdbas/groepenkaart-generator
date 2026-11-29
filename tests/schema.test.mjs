@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
 
-const sources = await Promise.all(['warnings', 'rcd', 'schema', 'layout', 'share', 'panel', 'app', 'drag'].map((name) =>
+const sources = await Promise.all(['warnings', 'rcd', 'schema', 'layout', 'share', 'panel', 'app', 'drag', 'labels'].map((name) =>
    readFile(new URL(`../src/js/${name}.js`, import.meta.url), 'utf8')));
 const readSchema = async (version) => JSON.parse(await readFile(
    new URL(`../schemas/groepenkaart-v${version}.schema.json`, import.meta.url), 'utf8'));
@@ -402,6 +402,8 @@ function setupApp(stored = null, hash = '', confirmAnswer = true, rcdFirst = nul
    let rcdFirstStorage = rcdFirst;
    let expertModeStorage = expertMode;
    let showVisualStorage = null; let exported;
+   const labelStorage = {};
+   const labelCalls = [];
    let confirmation = confirmAnswer;
    const pdfCalls = [];
    const replaced = [];
@@ -424,6 +426,7 @@ function setupApp(stored = null, hash = '', confirmAnswer = true, rcdFirst = nul
             if (key === 'groepenkaart:rcd-first') return rcdFirstStorage;
             if (key === 'groepenkaart:expert-mode') return expertModeStorage;
             if (key === 'groepenkaart:show-visual') return showVisualStorage;
+            if (key.startsWith('groepenkaart:label-')) return labelStorage[key] ?? null;
             assert.equal(key, 'groepenkaart:v1');
             return storage;
          },
@@ -431,6 +434,7 @@ function setupApp(stored = null, hash = '', confirmAnswer = true, rcdFirst = nul
             if (key === 'groepenkaart:rcd-first') { rcdFirstStorage = value; return; }
             if (key === 'groepenkaart:expert-mode') { expertModeStorage = value; return; }
             if (key === 'groepenkaart:show-visual') { showVisualStorage = value; return; }
+            if (key.startsWith('groepenkaart:label-')) { labelStorage[key] = value; return; }
             assert.equal(key, 'groepenkaart:v1');
             storage = value;
          }
@@ -463,14 +467,16 @@ function setupApp(stored = null, hash = '', confirmAnswer = true, rcdFirst = nul
    vm.runInContext(sources[4], context);
    vm.runInContext(sources[5], context);
    vm.runInContext(sources[7], context);
+   vm.runInContext(sources[8], context);
    vm.runInContext(sources[6], context);
+   context.window.GroepenkaartLabels.download = (...args) => { labelCalls.push(plain(args)); return true; };
    const findAll = (root, predicate, found = []) => {
       if (predicate(root)) found.push(root);
       root.children.forEach((child) => findAll(child, predicate, found));
       return found;
    };
    return {
-      schema, shareContext: context.window, nodes, messages, confirms, findAll, pdfCalls, replaced, location, windowListeners, timers, storage: () => storage,
+      schema, shareContext: context.window, nodes, messages, confirms, findAll, pdfCalls, labelCalls, labelStorage, replaced, location, windowListeners, timers, storage: () => storage,
       confirm(value) { confirmation = value; },
       import(data) {
          nodes.get('import-json').listeners.change({ target: { files: [JSON.stringify(data)] } });
@@ -2688,6 +2694,27 @@ test('a module that feeds a sub-distribution box also shows the warnings of the 
       [[['ev', 'battery'], []], [['ev']], [['ev']]]);
 });
 
+test('the label sheet lists the warnings of each box including those of the boxes it feeds', () => {
+   const module = (id, boxId, warnings) => ({
+      id, boxId, rail: 1, slot: 1, type: 'MCB', number: id, description: '', characteristic: '', phases: [], protectedByModuleId: null,
+      ...(warnings ? { warnings } : {})
+   });
+   const box = (id, number, moduleIds, supply) => ({ id, number, name: '', rails: 1, railWidth: 12, moduleIds, supply });
+   const data = {
+      schemaVersion: 6, qrEnabled: false, rcdEnabled: false, phaseEnabled: false,
+      modules: [module('feed1', 'b1', ['battery']), module('feed2', 'b2'), module('own', 'b3', ['ev']), module('free', 'b4')],
+      boxes: [
+         box('b1', '1', ['feed1'], { type: 'mains' }),
+         box('b2', '2', ['feed2'], { type: 'subdistribution', sourceModuleId: 'feed1' }),
+         box('b3', '3', ['own'], { type: 'subdistribution', sourceModuleId: 'feed2' }),
+         box('b4', '4', ['free'], { type: 'linked' })
+      ]
+   };
+   const app = setupApp(JSON.stringify(data));
+   app.nodes.get('download-labels').listeners.click();
+   assert.deepEqual(app.labelCalls[0][0].map((entry) => entry.warnings), [['ev', 'battery'], ['ev'], ['ev'], []]);
+});
+
 test('the visual box is only part of the print output and PDF data when the option is on', () => {
    const app = setupApp(JSON.stringify(withRcds));
    const visuals = () => app.findAll(app.nodes.get('print-area'), (n) => n.className === 'print-visual');
@@ -2718,4 +2745,30 @@ test('the visual box is only part of the print output and PDF data when the opti
 
    app.setShowVisual(false);
    assert.equal(visuals().length, 0);
+});
+
+test('the label sheet gets one item per placed module and remembers its options', () => {
+   const app = setupApp(JSON.stringify(noWarnings));
+   const width = app.nodes.get('label-module-width');
+   const gap = app.nodes.get('label-gap');
+   assert.deepEqual([width.value, gap.value], ['17.5', '1']);
+   app.nodes.get('download-labels').listeners.click();
+   const [boxes, options] = app.labelCalls[0];
+   assert.deepEqual(options, { moduleWidth: 17.5, gap: 1 });
+   assert.deepEqual(boxes.map((box) => [box.number, box.rails, box.railWidth, box.items.length]), [['1', 1, 12, 2], ['2', 1, 12, 0]]);
+   assert.deepEqual(boxes[0].items.map((item) => [item.rail, item.slot, item.width, item.text, item.color, item.phases]),
+      [[1, 1, 1, '1', null, []], [1, 2, 1, '2', null, []]]);
+   gap.value = '2';
+   gap.listeners.change();
+   width.value = '18';
+   width.listeners.change();
+   assert.deepEqual([app.labelStorage['groepenkaart:label-gap'], app.labelStorage['groepenkaart:label-module-width']], ['2', '18']);
+   gap.value = '9';
+   gap.listeners.change();
+   assert.equal(gap.value, '2', 'a gap outside the range is refused');
+   width.value = '';
+   width.listeners.change();
+   assert.equal(width.value, '18');
+   app.nodes.get('download-labels').listeners.click();
+   assert.deepEqual(app.labelCalls[1][1], { moduleWidth: 18, gap: 2 });
 });
