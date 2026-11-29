@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.4.0](https://github.com/Levdbas/groepenkaart-generator/compare/2.3.0...2.4.0) (2026-11-29)
+
+
+### ⛰️ Features
+
+* implement drag-and-drop functionality for module placement and update related layout logic ([1cc0ca6](https://github.com/Levdbas/groepenkaart-generator/commit/1cc0ca6440c866218af078b3fefda86a584a3302))
+* update MCB-2P type to include widthRange and adjust related schema and tests ([5a78c64](https://github.com/Levdbas/groepenkaart-generator/commit/5a78c64a397a3f8b974b6e2d1fa791ad6bfb155c))
+
 ## [2.3.0](https://github.com/Levdbas/groepenkaart-generator/compare/2.2.0...2.3.0) (2026-11-13)
 
 
