@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.0](https://github.com/Levdbas/groepenkaart-generator/compare/2.4.0...2.5.0) (2026-11-30)
+
+
+### ⛰️ Features
+
+* update RCD-2P type to include widthRange and adjust related schema and documentation ([8a6e8ce](https://github.com/Levdbas/groepenkaart-generator/commit/8a6e8ce89a1801e8742213aa3eb3eb11b966ca2f))
+
 ## [2.4.0](https://github.com/Levdbas/groepenkaart-generator/compare/2.3.0...2.4.0) (2026-11-29)
 
 
