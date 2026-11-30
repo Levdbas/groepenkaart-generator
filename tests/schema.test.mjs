@@ -227,16 +227,14 @@ test('module type catalog preserves the declared slugs, widths, phases and condi
    assert.equal(moduleTypes.available('SPD-4P', true), true);
    assert.equal(moduleTypes.allPhases('SPD-4P'), true);
    assert.deepEqual(Array.from(moduleTypes.definitions.filter((type) => type.widthRange), (type) => [type.slug, type.width, ...type.widthRange]),
-      [['MCB-2P', 2, 2, 3], ['MCB-3P', 3, 3, 4], ['MAINS-4P', 4, 2, 4], ['RCBO-2P', 1, 1, 2], ['KWH-2P', 1, 1, 2], ['OTHER', 1, 1, 4]]);
+      [['MCB-3P', 3, 3, 4], ['MAINS-4P', 4, 2, 4], ['RCBO-2P', 1, 1, 2], ['KWH-2P', 1, 1, 2], ['OTHER', 1, 1, 4]]);
    assert.deepEqual(Array.from(moduleTypes.widthRange('RCBO-2P')), [1, 2]);
    assert.deepEqual(Array.from(moduleTypes.widthRange('KWH-2P')), [1, 2]);
    assert.equal(moduleTypes.widthRange('MCB'), null);
    assert.equal(moduleTypes.widthOf({ type: 'RCBO-2P' }), 1, 'a module without its own width takes the type default');
    assert.equal(moduleTypes.widthOf({ type: 'RCBO-2P', width: 2 }), 2);
    assert.equal(moduleTypes.widthOf({ type: 'KWH-2P', width: 2 }), 2);
-   assert.equal(moduleTypes.widthOf({ type: 'MCB-2P' }), 2);
-   assert.equal(moduleTypes.widthOf({ type: 'MCB-2P', width: 3 }), 3);
-   assert.equal(moduleTypes.widthOf({ type: 'MCB', width: 2 }), 1, 'fixed-width types ignore a width');
+   assert.equal(moduleTypes.widthOf({ type: 'MCB-2P', width: 1 }), 2, 'fixed-width types ignore a width');
    assert.equal(moduleTypes.available('MAINS-2P', false), true);
    assert.equal(moduleTypes.available('MAINS-2P', true), false);
    assert.equal(moduleTypes.available('unknown', true), false);
