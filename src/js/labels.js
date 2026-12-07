@@ -8,7 +8,9 @@
    // A box is {number, name, rails, railWidth, items, warnings}. An item is {rail, slot, width, text, description, color,
    // phases}; warnings lists the ids of the installations of the box, including those of the boxes it feeds. Each one
    // becomes a warning card to stick on the box after the strips.
-   // The options are {moduleWidth, gap} in mm: the width of one DIN module and the free space between two labels.
+   // The options are {moduleWidth, gap, height} in mm. A label of one module is moduleWidth wide and the next one starts
+   // moduleWidth + gap further, so a label over n modules is n * moduleWidth + (n - 1) * gap wide and stays above its
+   // modules. The sheet asks the PDF viewer to print at 100% on one side of the paper.
 
    const PAGE_WIDTH = 297;
    const PAGE_HEIGHT = 210;
@@ -16,9 +18,7 @@
    const TOP = 15;
    const CAPTION_HEIGHT = 5.5;
    const MARK_LENGTH = 2.5;
-   const LABEL_HEIGHT = 13;
    const BLOCK_GAP = 2.5;
-   const BLOCK_HEIGHT = CAPTION_HEIGHT + MARK_LENGTH * 2 + LABEL_HEIGHT + BLOCK_GAP;
    const PADDING = 0.8;
    const MM_PER_PT = 25.4 / 72;
    const NUMBER_MAX = 9;
@@ -35,7 +35,14 @@
    const MARK_COLOR = [150, 150, 150];
    const TEXT_COLOR = [30, 30, 30];
 
-   const limits = { minModuleWidth: 10, maxModuleWidth: 30, defaultModuleWidth: 17.5, minGap: 0, maxGap: 5, defaultGap: 1 };
+   const limits = {
+      minModuleWidth: 10, maxModuleWidth: 30, defaultModuleWidth: 17.5, minGap: 0, maxGap: 5, defaultGap: 0.5,
+      minHeight: 8, maxHeight: 40, defaultHeight: 13
+   };
+
+   function blockHeight(options) {
+      return CAPTION_HEIGHT + MARK_LENGTH * 2 + options.height + BLOCK_GAP;
+   }
 
    // The cells of one rail from slot 1 to the end: a module, or a run of free slots.
    function railCells(items, railWidth) {
@@ -108,7 +115,7 @@
    }
 
    // Puts the warning cards of all boxes on the pages after the strips, in rows under a heading.
-   function planCards(boxes, pages) {
+   function planCards(boxes, pages, blockSize) {
       const definitions = window.GroepenkaartWarnings.definitions;
       const cards = [];
       boxes.forEach(function (box) {
@@ -119,7 +126,7 @@
       });
       if (!cards.length) return;
       let page = pages[pages.length - 1];
-      let y = page ? TOP + page.strips.length * BLOCK_HEIGHT : 0;
+      let y = page ? TOP + page.strips.length * blockSize : 0;
       function startPage() {
          page = { strips: [], cards: [] };
          pages.push(page);
@@ -147,12 +154,13 @@
 
    /**
     * Places the strips and warning cards on pages. Returns [{strips, cards, cardHeading}] with positions in mm. A strip is
-    * {caption, y, labelTop, cells, marks}: a cell is {x, width, item}, its label is the cell narrowed by the gap; marks are
-    * the x positions of the cut marks. A card is {x, y, size, id, index, caption}.
+    * {caption, y, labelTop, cells, marks}: a cell is {x, width, item} and takes a whole number of module pitches, its label
+    * is the cell narrowed by the gap; marks are the x positions of the cut marks, on the edges of the labels. A card is
+    * {x, y, size, id, index, caption}.
     */
    function plan(boxes, options) {
-      const moduleWidth = options.moduleWidth;
-      const maxSlots = Math.max(1, Math.floor((PAGE_WIDTH - MARGIN * 2) / moduleWidth + 1e-9));
+      const pitch = options.moduleWidth + options.gap;
+      const maxSlots = Math.max(1, Math.floor((PAGE_WIDTH - MARGIN * 2 + options.gap) / pitch + 1e-9));
       const strips = [];
       boxes.forEach(function (box) {
          for (let rail = 1; rail <= box.rails; rail++) {
@@ -163,27 +171,30 @@
                if (!used.length) return;
                const first = used[0].slot;
                const placed = used.map(function (cell) {
-                  return { x: MARGIN + (cell.slot - first) * moduleWidth, width: cell.width * moduleWidth, item: cell.item };
+                  return { x: MARGIN + (cell.slot - first) * pitch, width: cell.width * pitch, item: cell.item };
                });
-               const last = placed[placed.length - 1];
-               strips.push({
-                  caption: caption(box, rail, part),
-                  cells: placed,
-                  marks: placed.map(function (cell) { return cell.x; }).concat([last.x + last.width])
+               const marks = [];
+               placed.forEach(function (cell) {
+                  if (!cell.item) return;
+                  [cell.x, cell.x + cell.width - options.gap].forEach(function (x) {
+                     if (!marks.some(function (mark) { return Math.abs(mark - x) < 1e-6; })) marks.push(x);
+                  });
                });
+               strips.push({ caption: caption(box, rail, part), cells: placed, marks: marks });
             });
          }
       });
-      const perPage = Math.max(1, Math.floor((PAGE_HEIGHT - MARGIN - TOP) / BLOCK_HEIGHT));
+      const blockSize = blockHeight(options);
+      const perPage = Math.max(1, Math.floor((PAGE_HEIGHT - MARGIN - TOP) / blockSize));
       const pages = [];
       strips.forEach(function (strip, index) {
          if (index % perPage === 0) pages.push({ strips: [], cards: [] });
-         const top = TOP + (index % perPage) * BLOCK_HEIGHT;
+         const top = TOP + (index % perPage) * blockSize;
          strip.y = top;
          strip.labelTop = top + CAPTION_HEIGHT + MARK_LENGTH;
          pages[pages.length - 1].strips.push(strip);
       });
-      planCards(boxes, pages);
+      planCards(boxes, pages, blockSize);
       return pages;
    }
 
@@ -229,8 +240,7 @@
       return { size: DESCRIPTION_MIN, lineHeight: lineHeight, lines: lines.map(function (line) { return ellipsize(doc, line, width); }) };
    }
 
-   function drawLabel(doc, rcd, item, x, y, width) {
-      const height = LABEL_HEIGHT;
+   function drawLabel(doc, rcd, item, x, y, width, height) {
       const inner = width - PADDING * 2;
       let textColor = TEXT_COLOR;
       if (item.color) {
@@ -300,8 +310,8 @@
       doc.setTextColor(120, 120, 120);
       setFont(doc, 6);
       if (page.strips.length) {
-         doc.text('Etiketten · modulebreedte ' + options.moduleWidth + ' mm, tussenruimte ' + options.gap +
-            ' mm · knip de stroken uit en knip bij de grijze streepjes', MARGIN, 9);
+         doc.text('Etiketten · ' + options.moduleWidth + ' × ' + options.height + ' mm per module, tussenruimte ' + options.gap +
+            ' mm · print op 100% (niet aanpassen aan pagina) · knip de stroken uit en knip bij de grijze streepjes', MARGIN, 9);
       }
       if (page.cards.length) {
          doc.text('Waarschuwingen · knip langs de rode rand', MARGIN, page.cardHeading + 2.2, { baseline: 'middle' });
@@ -315,10 +325,10 @@
          doc.setLineWidth(0.2);
          strip.marks.forEach(function (x) {
             doc.line(x, strip.labelTop - MARK_LENGTH, x, strip.labelTop - 0.5);
-            doc.line(x, strip.labelTop + LABEL_HEIGHT + 0.5, x, strip.labelTop + LABEL_HEIGHT + MARK_LENGTH);
+            doc.line(x, strip.labelTop + options.height + 0.5, x, strip.labelTop + options.height + MARK_LENGTH);
          });
          strip.cells.forEach(function (cell) {
-            if (cell.item) drawLabel(doc, rcd, cell.item, cell.x + options.gap / 2, strip.labelTop, cell.width - options.gap);
+            if (cell.item) drawLabel(doc, rcd, cell.item, cell.x, strip.labelTop, cell.width - options.gap, options.height);
          });
       });
    }
@@ -330,6 +340,7 @@
       const pages = plan(boxes, options);
       if (!pages.length) return null;
       const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+      doc.viewerPreferences({ PrintScaling: 'None', Duplex: 'Simplex' });
       const rcd = window.GroepenkaartRcd;
       pages.forEach(function (page, index) {
          if (index > 0) doc.addPage();

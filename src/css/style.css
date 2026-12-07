@@ -221,16 +221,6 @@ textarea:focus-visible {
   color: #b42318;
 }
 
-.label-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
-}
-
-.label-options input {
-  width: 7rem;
-}
-
 .installation-checkboxes {
   display: flex;
   flex-wrap: wrap;
@@ -816,10 +806,21 @@ body.is-dragging * {
 }
 
 .module-form,
-.box-form {
+.box-form,
+.label-form {
   display: grid;
   gap: 1rem;
   padding: 1.25rem 1.25rem 0;
+}
+
+.label-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+}
+
+.label-fields .input-number {
+  width: 7rem;
 }
 
 .dialog-header h2 {

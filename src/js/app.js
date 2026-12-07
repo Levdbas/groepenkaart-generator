@@ -9,6 +9,7 @@
    const EXPERT_MODE_KEY = 'groepenkaart:expert-mode';
    const LABEL_WIDTH_KEY = 'groepenkaart:label-module-width';
    const LABEL_GAP_KEY = 'groepenkaart:label-gap';
+   const LABEL_HEIGHT_KEY = 'groepenkaart:label-height';
    const warnings = window.GroepenkaartWarnings;
    const schema = window.GroepenkaartSchema;
    const moduleTypes = schema.moduleTypes;
@@ -45,7 +46,8 @@
    let expertMode = loadExpertMode();
    let labelOptions = {
       moduleWidth: loadLabelNumber(LABEL_WIDTH_KEY, labels.limits.defaultModuleWidth, labels.limits.minModuleWidth, labels.limits.maxModuleWidth),
-      gap: loadLabelNumber(LABEL_GAP_KEY, labels.limits.defaultGap, labels.limits.minGap, labels.limits.maxGap)
+      gap: loadLabelNumber(LABEL_GAP_KEY, labels.limits.defaultGap, labels.limits.minGap, labels.limits.maxGap),
+      height: loadLabelNumber(LABEL_HEIGHT_KEY, labels.limits.defaultHeight, labels.limits.minHeight, labels.limits.maxHeight)
    };
    let selectedId = null;
    let dialogState = null;
@@ -72,6 +74,7 @@
    const unplacedListEl = document.getElementById('unplaced-list');
    const moduleDialogEl = document.getElementById('module-dialog');
    const boxDialogEl = document.getElementById('box-dialog');
+   const labelDialogEl = document.getElementById('label-dialog');
 
    function uid() {
       if (window.crypto && typeof window.crypto.randomUUID === 'function') {
@@ -1781,31 +1784,85 @@
       }
    });
 
-   const labelWidthEl = document.getElementById('label-module-width');
-   const labelGapEl = document.getElementById('label-gap');
-   labelWidthEl.value = String(labelOptions.moduleWidth);
-   labelGapEl.value = String(labelOptions.gap);
+   /* ---------- Label dialog ---------- */
 
-   // Invalid or out-of-range input falls back to the value in use.
-   function bindLabelOption(node, name, storageKey, min, max) {
-      node.addEventListener('change', function () {
-         const value = Number(node.value);
-         if (node.value === '' || !Number.isFinite(value) || value < min || value > max) {
-            node.value = String(labelOptions[name]);
-            return;
-         }
-         labelOptions[name] = value;
-         savePrintOption(storageKey, value);
-      });
+   const labelFields = [
+      { name: 'moduleWidth', key: LABEL_WIDTH_KEY, text: 'Breedte per module (mm)', min: labels.limits.minModuleWidth, max: labels.limits.maxModuleWidth },
+      { name: 'gap', key: LABEL_GAP_KEY, text: 'Tussenruimte (mm)', min: labels.limits.minGap, max: labels.limits.maxGap },
+      { name: 'height', key: LABEL_HEIGHT_KEY, text: 'Hoogte (mm)', min: labels.limits.minHeight, max: labels.limits.maxHeight }
+   ];
+
+   function formatMm(value) {
+      return String(Math.round(value * 100) / 100).replace('.', ',');
    }
 
-   bindLabelOption(labelWidthEl, 'moduleWidth', LABEL_WIDTH_KEY, labels.limits.minModuleWidth, labels.limits.maxModuleWidth);
-   bindLabelOption(labelGapEl, 'gap', LABEL_GAP_KEY, labels.limits.minGap, labels.limits.maxGap);
+   function openLabelDialog() {
+      const nodes = {};
+      const fields = labelFields.map(function (field) {
+         const node = el('input', {
+            type: 'number', min: String(field.min), max: String(field.max), step: '0.1', inputmode: 'decimal', required: '',
+            'data-field': field.name, className: 'input-number'
+         });
+         node.value = String(labelOptions[field.name]);
+         node.addEventListener('input', refresh);
+         nodes[field.name] = node;
+         return labelField(field.text, node);
+      });
+      const summary = el('p', { className: 'dialog-subtitle', 'aria-live': 'polite' });
+      function refresh() {
+         const width = Number(nodes.moduleWidth.value);
+         const gap = Number(nodes.gap.value);
+         summary.textContent = nodes.moduleWidth.value === '' || nodes.gap.value === '' ? '' :
+            'Een etiket over 1 module is ' + formatMm(width) + ' mm breed, over 2 modules ' + formatMm(width * 2 + gap) +
+            ' mm. Het volgende etiket begint ' + formatMm(width + gap) + ' mm verder.';
+      }
+      refresh();
+      const form = el('form', {
+         className: 'label-form', method: 'dialog',
+         onsubmit: function (event) {
+            event.preventDefault();
+            const values = {};
+            for (const field of labelFields) {
+               const value = Number(nodes[field.name].value);
+               if (nodes[field.name].value === '' || !Number.isFinite(value) || value < field.min || value > field.max) {
+                  alert(field.text + ' moet tussen ' + formatMm(field.min) + ' en ' + formatMm(field.max) + ' mm liggen.');
+                  return;
+               }
+               values[field.name] = value;
+            }
+            labelFields.forEach(function (field) {
+               labelOptions[field.name] = values[field.name];
+               savePrintOption(field.key, values[field.name]);
+            });
+            hideDialog(labelDialogEl);
+            labels.download(labelBoxes(), labelOptions, warningCanvases(activeWarnings()).images);
+         }
+      }, [
+         el('header', { className: 'dialog-header' }, [
+            el('h2', { text: 'Etiketten downloaden' }),
+            el('p', {
+               text: 'Een A4-vel met een strook per rail en één etiket per module om onder de modules te plakken, gevolgd door de ' +
+                  'waarschuwingskaarten van elke kast. Print het vel op 100% en op één zijde, meet de etiketten na en pas de maten ' +
+                  'zo nodig aan. Knip de stroken uit en knip bij de grijze streepjes. De maten worden in deze browser bewaard.'
+            })
+         ]),
+         el('div', { className: 'label-fields' }, fields),
+         summary,
+         el('footer', { className: 'dialog-actions' }, [
+            el('button', { type: 'button', className: 'btn', text: 'Annuleren', onclick: function () { hideDialog(labelDialogEl); } }),
+            el('button', { type: 'submit', className: 'btn btn-primary', text: 'Downloaden' })
+         ])
+      ]);
+      labelDialogEl.replaceChildren(form);
+      showDialog(labelDialogEl);
+   }
 
    document.getElementById('download-labels').addEventListener('click', function () {
-      if (!labels.download(labelBoxes(), labelOptions, warningCanvases(activeWarnings()).images)) {
+      if (!labels.plan(labelBoxes(), labelOptions).length) {
          alert('Er zijn geen modules of waarschuwingen in een kast om etiketten van te maken.');
+         return;
       }
+      openLabelDialog();
    });
 
    /* ---------- PDF preview ---------- */

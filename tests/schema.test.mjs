@@ -2712,6 +2712,7 @@ test('the label sheet lists the warnings of each box including those of the boxe
    };
    const app = setupApp(JSON.stringify(data));
    app.nodes.get('download-labels').listeners.click();
+   app.findAll(app.nodes.get('label-dialog'), (n) => n.tag === 'form')[0].listeners.submit({ preventDefault() { } });
    assert.deepEqual(app.labelCalls[0][0].map((entry) => entry.warnings), [['ev', 'battery'], ['ev'], ['ev'], []]);
 });
 
@@ -2747,28 +2748,55 @@ test('the visual box is only part of the print output and PDF data when the opti
    assert.equal(visuals().length, 0);
 });
 
-test('the label sheet gets one item per placed module and remembers its options', () => {
+test('the label sheet gets one item per placed module and the options are asked and remembered when downloading', () => {
    const app = setupApp(JSON.stringify(noWarnings));
-   const width = app.nodes.get('label-module-width');
-   const gap = app.nodes.get('label-gap');
-   assert.deepEqual([width.value, gap.value], ['17.5', '1']);
+   const dialog = app.nodes.get('label-dialog');
+   const field = (name) => app.findAll(dialog, (n) => n.attrs['data-field'] === name)[0];
+   const submit = () => app.findAll(dialog, (n) => n.tag === 'form')[0].listeners.submit({ preventDefault() { } });
+   assert.equal(app.nodes.get('label-module-width'), undefined, 'no label settings on the page itself');
    app.nodes.get('download-labels').listeners.click();
+   assert.equal(dialog.open, true);
+   assert.deepEqual([field('moduleWidth').value, field('gap').value, field('height').value], ['17.5', '0.5', '13']);
+   assert.equal(app.labelCalls.length, 0, 'nothing is downloaded before the dialog is confirmed');
+   app.findAll(dialog, (n) => n.textContent === 'Annuleren')[0].listeners.click();
+   assert.equal(dialog.open, false);
+   assert.equal(app.labelCalls.length, 0);
+
+   app.nodes.get('download-labels').listeners.click();
+   submit();
+   assert.equal(dialog.open, false);
    const [boxes, options] = app.labelCalls[0];
-   assert.deepEqual(options, { moduleWidth: 17.5, gap: 1 });
+   assert.deepEqual(options, { moduleWidth: 17.5, gap: 0.5, height: 13 });
    assert.deepEqual(boxes.map((box) => [box.number, box.rails, box.railWidth, box.items.length]), [['1', 1, 12, 2], ['2', 1, 12, 0]]);
    assert.deepEqual(boxes[0].items.map((item) => [item.rail, item.slot, item.width, item.text, item.color, item.phases]),
       [[1, 1, 1, '1', null, []], [1, 2, 1, '2', null, []]]);
-   gap.value = '2';
-   gap.listeners.change();
-   width.value = '18';
-   width.listeners.change();
-   assert.deepEqual([app.labelStorage['groepenkaart:label-gap'], app.labelStorage['groepenkaart:label-module-width']], ['2', '18']);
-   gap.value = '9';
-   gap.listeners.change();
-   assert.equal(gap.value, '2', 'a gap outside the range is refused');
-   width.value = '';
-   width.listeners.change();
-   assert.equal(width.value, '18');
+
    app.nodes.get('download-labels').listeners.click();
-   assert.deepEqual(app.labelCalls[1][1], { moduleWidth: 18, gap: 2 });
+   field('moduleWidth').value = '18';
+   field('gap').value = '1';
+   field('height').value = '20';
+   submit();
+   assert.deepEqual(app.labelCalls[1][1], { moduleWidth: 18, gap: 1, height: 20 });
+   assert.deepEqual(
+      ['module-width', 'gap', 'height'].map((name) => app.labelStorage['groepenkaart:label-' + name]), ['18', '1', '20']);
+
+   app.nodes.get('download-labels').listeners.click();
+   assert.deepEqual([field('moduleWidth').value, field('gap').value, field('height').value], ['18', '1', '20'], 'the dialog starts with the last used sizes');
+   field('gap').value = '9';
+   submit();
+   assert.match(app.messages.at(-1), /Tussenruimte.*0 en 5 mm/);
+   assert.equal(dialog.open, true, 'a value outside the range keeps the dialog open');
+   assert.equal(app.labelCalls.length, 2);
+   field('gap').value = '1';
+   field('height').value = '';
+   submit();
+   assert.match(app.messages.at(-1), /Hoogte/);
+   assert.equal(app.labelCalls.length, 2);
+});
+
+test('without modules or warnings the label dialog does not open', () => {
+   const app = setupApp();
+   app.nodes.get('download-labels').listeners.click();
+   assert.match(app.messages.at(-1), /geen modules of waarschuwingen/);
+   assert.ok(!app.nodes.get('label-dialog').open);
 });

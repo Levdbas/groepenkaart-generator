@@ -28,7 +28,7 @@ function setup() {
 
 const item = (rail, slot, width = 1, extra = {}) => ({ rail, slot, width, text: String(slot), description: 'Keuken', color: null, phases: [], ...extra });
 const box = (items, extra = {}) => ({ number: '1', name: 'Meterkast', rails: 2, railWidth: 12, items, ...extra });
-const options = { moduleWidth: 17.5, gap: 1 };
+const options = { moduleWidth: 17.5, gap: 0, height: 13 };
 
 test('a strip starts at the first module, ends at the last and has cut marks on every module boundary', () => {
    const { labels } = setup();
@@ -65,10 +65,42 @@ test('a rail wider than the sheet continues on a next strip and strips fill the 
 
 test('the module width decides the strip width and the number of modules per strip', () => {
    const { labels } = setup();
-   const [page] = plain(labels.plan([box([item(1, 1, 2), item(1, 3)])], { moduleWidth: 20, gap: 0 }));
+   const [page] = plain(labels.plan([box([item(1, 1, 2), item(1, 3)])], { moduleWidth: 20, gap: 0, height: 13 }));
    assert.deepEqual(page.strips[0].cells.map((cell) => cell.width), [40, 20]);
    const wide = box(Array.from({ length: 12 }, (_, index) => item(1, index + 1)), { rails: 1 });
-   assert.deepEqual(plain(labels.plan([wide], { moduleWidth: 30, gap: 1 }))[0].strips.map((strip) => strip.cells.length), [9, 3]);
+   assert.deepEqual(plain(labels.plan([wide], { moduleWidth: 30, gap: 1, height: 13 }))[0].strips.map((strip) => strip.cells.length), [8, 4],
+      '9 labels of 30 mm and 8 gaps of 1 mm need 278 mm, which is more than the 277 mm of the sheet');
+});
+
+test('a label is as wide as the width that is set, the gap only adds space between labels', () => {
+   const { labels } = setup();
+   const items = [item(1, 1), item(1, 2, 2), item(1, 4)];
+   const [strip] = plain(labels.plan([box(items)], { moduleWidth: 18, gap: 1, height: 13 }))[0].strips;
+   assert.deepEqual(strip.cells.map((cell) => [cell.x, cell.width - 1]), [[10, 18], [29, 37], [67, 18]],
+      'one module is 18 mm, two modules are 18 + 1 + 18 mm and the next module keeps the pitch of 19 mm');
+   assert.deepEqual(strip.marks, [10, 28, 29, 66, 67, 85], 'cut marks on both sides of every gap');
+   const [flush] = plain(labels.plan([box(items)], { moduleWidth: 19, gap: 0, height: 13 }))[0].strips;
+   assert.deepEqual(flush.cells.map((cell) => cell.width), [19, 38, 19]);
+   assert.deepEqual(flush.marks, [10, 29, 67, 86], 'without a gap neighbouring labels share a mark');
+});
+
+test('the height of the labels decides the height of a strip and the number of strips per page', () => {
+   const { labels } = setup();
+   const many = box(Array.from({ length: 10 }, (_, index) => item(index + 1, 1)), { rails: 10 });
+   const perPage = (height) => plain(labels.plan([many], { moduleWidth: 17.5, gap: 0, height }))[0].strips.length;
+   assert.equal(perPage(13), 7);
+   assert.ok(perPage(8) > 7);
+   assert.ok(perPage(30) < 7);
+   const [page] = plain(labels.plan([box([item(1, 1), item(2, 1)])], { moduleWidth: 17.5, gap: 0, height: 20 }));
+   assert.equal(page.strips[1].y - page.strips[0].y, 5.5 + 5 + 20 + 2.5);
+});
+
+test('the sheet asks to print at 100% on one side of the paper', () => {
+   const { labels, document } = setup();
+   labels.download([box([item(1, 1)])], options);
+   const catalog = document().output();
+   assert.match(catalog, /\/PrintScaling\s*\/None/);
+   assert.match(catalog, /\/Duplex\s*\/Simplex/);
 });
 
 test('downloading draws an A4 landscape sheet with the labels and cut marks', () => {

@@ -111,9 +111,9 @@
           <span id="qr-help" class="tooltip-content" role="tooltip">
             Zet een QR-code op de laatste pagina van een kast met
             hoofdaansluiting of onderverdeler als die geen gekoppelde kasten
-            heeft. Anders staat de QR-code alleen op de laatste gekoppelde
-            kast. Scannen opent de groepenkaart met alle gegevens. De gegevens
-            zitten in de link en gaan niet naar een server.
+            heeft. Anders staat de QR-code alleen op de laatste gekoppelde kast.
+            Scannen opent de groepenkaart met alle gegevens. De gegevens zitten
+            in de link en gaan niet naar een server.
           </span>
         </span>
       </div>
@@ -213,27 +213,6 @@
             in de app. Lege plekken worden leeg getekend.
           </span>
         </span>
-      </div>
-    </fieldset>
-
-    <fieldset class="installation-options no-print" aria-describedby="label-help">
-      <legend>Etiketten</legend>
-      <p id="label-help">
-        Etiketten downloaden maakt een A4-vel met een strook per rail, met één
-        etiket per module om onder de modules te plakken. Knip de stroken uit
-        en knip bij de grijze streepjes. Een module is standaard 17,5 mm breed
-        en een etiket is zo breed als de module. Onder de stroken staan de
-        waarschuwingskaarten van elke kast.
-      </p>
-      <div class="label-options">
-        <label class="field">
-          <span>Modulebreedte (mm)</span>
-          <input type="number" id="label-module-width" min="10" max="30" step="0.1" inputmode="decimal" />
-        </label>
-        <label class="field">
-          <span>Tussenruimte (mm)</span>
-          <input type="number" id="label-gap" min="0" max="5" step="0.5" inputmode="decimal" />
-        </label>
       </div>
     </fieldset>
 
@@ -349,6 +328,11 @@
       id="box-dialog"
       class="app-dialog no-print"
       aria-label="Kast toevoegen"
+    ></dialog>
+    <dialog
+      id="label-dialog"
+      class="app-dialog no-print"
+      aria-label="Etiketten downloaden"
     ></dialog>
     <dialog
       id="preview-dialog"
