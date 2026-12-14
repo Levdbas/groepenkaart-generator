@@ -21,10 +21,10 @@
    const BLOCK_HEIGHT = CAPTION_HEIGHT + MARK_LENGTH * 2 + LABEL_HEIGHT + BLOCK_GAP;
    const PADDING = 0.8;
    const MM_PER_PT = 25.4 / 72;
-   const NUMBER_MAX = 9;
-   const NUMBER_MIN = 5;
-   const DESCRIPTION_MAX = 6.5;
-   const DESCRIPTION_MIN = 4.5;
+   const NUMBER_MAX = 12;
+   const NUMBER_MIN = 7;
+   const DESCRIPTION_MAX = 8.5;
+   const DESCRIPTION_MIN = 5.5;
    const PHASE_SIZE = 4.5;
    const PHASE_HEIGHT = 2.4;
    const CARD_SIZE = 30;
@@ -235,8 +235,7 @@
       let textColor = TEXT_COLOR;
       if (item.color) {
          doc.setFillColor.apply(doc, rcd.rgb(item.color));
-         doc.roundedRect(x, y, width, height, 0.6, 0.6, 'F');
-         textColor = rcd.rgb(rcd.textColor(item.color));
+         doc.rect(x, y + height - 2.4, width, 2.4, 'F');
       }
       doc.setTextColor.apply(doc, textColor);
       const center = x + width / 2;
