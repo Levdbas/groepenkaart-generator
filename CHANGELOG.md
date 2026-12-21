@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.1](https://github.com/Levdbas/groepenkaart-generator/compare/2.5.0...2.5.1) (2026-12-21)
+
+
+### 🐛 Bug Fixes
+
+* update width for "other" modules to be a max of 5 instead of 4. ([9474400](https://github.com/Levdbas/groepenkaart-generator/commit/9474400fe957ba26711dda10af2dd9a776d7caec))
+
 ## [2.5.0](https://github.com/Levdbas/groepenkaart-generator/compare/2.4.0...2.5.0) (2026-11-30)
 
 
