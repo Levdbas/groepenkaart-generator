@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.2](https://github.com/Levdbas/groepenkaart-generator/compare/2.5.1...2.5.2) (2026-12-21)
+
+
+### 🐛 Bug Fixes
+
+* distinguish RCBOs from RCD assignments ([cc8e3ad](https://github.com/Levdbas/groepenkaart-generator/commit/cc8e3ad26937957fd630b1fcedf5abca6b961bb3))
+
 ## [2.5.1](https://github.com/Levdbas/groepenkaart-generator/compare/2.5.0...2.5.1) (2026-12-21)
 
 
