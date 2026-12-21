@@ -69,9 +69,9 @@ test('migrates older versions and rejects invalid or newer files', () => {
       warnings: [],
       boxes: [{ number: '1', name: 'Thuis', groups: [{ number: '1', name: 'Keuken', description: 'Oven' }] }]
    });
-   assert.equal(data.schemaVersion, 5);
+   assert.equal(data.schemaVersion, 8);
    assert.equal(data.boxes[0].name, 'xxxxx');
    assert.equal(data.modules[0].description, 'xxxxxx – xxxx');
-   assert.throws(() => anonymize({ schemaVersion: 6 }), /nieuwere schemaversie/);
+   assert.throws(() => anonymize({ schemaVersion: 9 }), /nieuwere schemaversie/);
    assert.throws(() => anonymize([]), /verwacht een object/);
 });

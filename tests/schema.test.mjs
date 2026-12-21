@@ -2131,6 +2131,18 @@ test('a dinrail outlet connects to a circuit breaker only, follows the RCD of it
    assert.equal(app.field('protection').children.length, 4);
 });
 
+test('a standard group does not offer an RCBO as an RCD switch', () => {
+   const app = setupApp(JSON.stringify(withRcds));
+   app.editModule('legacy-module-1-1');
+   app.set('type', 'RCBO-2P');
+   app.save();
+
+   app.editModule('legacy-module-1-2');
+   assert.deepEqual(app.field('protection').children.map((child) => child.attrs.value),
+      ['', 'r1', 'r2'], 'only RCD switches are offered to a standard group');
+   app.cancel();
+});
+
 test('a free module can connect to an RCD as well as to a circuit breaker and takes its color', () => {
    const app = setupApp(JSON.stringify(withRcds));
    app.editModule('legacy-module-1-2');
