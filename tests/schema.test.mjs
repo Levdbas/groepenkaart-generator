@@ -227,16 +227,16 @@ test('module type catalog preserves the declared slugs, widths, phases and condi
    assert.equal(moduleTypes.available('SPD-4P', true), true);
    assert.equal(moduleTypes.allPhases('SPD-4P'), true);
    assert.deepEqual(Array.from(moduleTypes.definitions.filter((type) => type.widthRange), (type) => [type.slug, type.width, ...type.widthRange]),
-      [['MCB-2P', 2, 2, 3], ['MCB-3P', 3, 3, 4], ['MAINS-4P', 4, 2, 4], ['RCBO-2P', 1, 1, 2], ['KWH-2P', 1, 1, 2], ['OTHER', 1, 1, 4]]);
+      [['MCB-3P', 3, 3, 4], ['RCD-2P', 2, 2, 3], ['MAINS-4P', 4, 2, 4], ['RCBO-2P', 1, 1, 2], ['KWH-2P', 1, 1, 2], ['OTHER', 1, 1, 5]]);
    assert.deepEqual(Array.from(moduleTypes.widthRange('RCBO-2P')), [1, 2]);
    assert.deepEqual(Array.from(moduleTypes.widthRange('KWH-2P')), [1, 2]);
    assert.equal(moduleTypes.widthRange('MCB'), null);
    assert.equal(moduleTypes.widthOf({ type: 'RCBO-2P' }), 1, 'a module without its own width takes the type default');
    assert.equal(moduleTypes.widthOf({ type: 'RCBO-2P', width: 2 }), 2);
    assert.equal(moduleTypes.widthOf({ type: 'KWH-2P', width: 2 }), 2);
-   assert.equal(moduleTypes.widthOf({ type: 'MCB-2P' }), 2);
-   assert.equal(moduleTypes.widthOf({ type: 'MCB-2P', width: 3 }), 3);
-   assert.equal(moduleTypes.widthOf({ type: 'MCB', width: 2 }), 1, 'fixed-width types ignore a width');
+   assert.equal(moduleTypes.widthOf({ type: 'RCD-2P' }), 2);
+   assert.equal(moduleTypes.widthOf({ type: 'RCD-2P', width: 3 }), 3);
+   assert.equal(moduleTypes.widthOf({ type: 'MCB-2P', width: 1 }), 2, 'fixed-width types ignore a width');
    assert.equal(moduleTypes.available('MAINS-2P', false), true);
    assert.equal(moduleTypes.available('MAINS-2P', true), false);
    assert.equal(moduleTypes.available('unknown', true), false);
@@ -851,7 +851,8 @@ test('module types allow kWh meters, circuit breakers and protective modules onl
       Object.assign(d.modules[1], { type: 'OTHER', width: 4, protectedByModuleId: d.modules[0].id });
    }));
    assert.deepEqual([free.modules[1].width, free.modules[1].protectedByModuleId], [4, data.modules[0].id]);
-   assert.throws(() => schema.normalize(variant((d) => { d.modules[1].type = 'OTHER'; d.modules[1].width = 5; })), /1 tot 4/);
+   assert.equal(schema.normalize(variant((d) => { d.modules[1].type = 'OTHER'; d.modules[1].width = 5; })).modules[1].width, 5);
+   assert.throws(() => schema.normalize(variant((d) => { d.modules[1].type = 'OTHER'; d.modules[1].width = 6; })), /1 tot 5/);
    assert.equal(moduleTypes.rcdLinkable('OTHER'), true);
    assert.equal(moduleTypes.rcdLinkable('DIN-OUTLET'), false);
    assert.equal(moduleTypes.rcdLinkable('unknown'), false);
@@ -1447,6 +1448,18 @@ test('a variable-width type offers its widths in the dialog, only those that fit
    app.save();
    assert.ok(!('width' in JSON.parse(app.storage()).modules[1]), 'a fixed-width type drops the width');
    assert.equal(app.moduleButton('legacy-module-1-2').attrs.style, 'grid-column: 2 / span 1');
+});
+
+test('an OTHER module can be five DIN modules wide', () => {
+   const app = setupApp(JSON.stringify(noWarnings));
+   app.editModule('legacy-module-1-2');
+   app.set('type', 'OTHER');
+   assert.deepEqual(app.field('width').children.map((option) => option.value), ['1', '2', '3', '4', '5']);
+   assert.equal(app.field('width').children[4].attrs.disabled, undefined);
+   app.set('width', '5');
+   app.save();
+   assert.equal(JSON.parse(app.storage()).modules[1].width, 5);
+   assert.equal(app.moduleButton('legacy-module-1-2').attrs.style, 'grid-column: 2 / span 5');
 });
 
 test('a 2P kWh meter can be one or two modules wide', () => {
@@ -2122,6 +2135,18 @@ test('a dinrail outlet connects to a circuit breaker only, follows the RCD of it
    assert.equal(kept.modules[0].protectedByModuleId, null);
    app.editModule('legacy-module-1-2');
    assert.equal(app.field('protection').children.length, 4);
+});
+
+test('a standard group does not offer an RCBO as an RCD switch', () => {
+   const app = setupApp(JSON.stringify(withRcds));
+   app.editModule('legacy-module-1-1');
+   app.set('type', 'RCBO-2P');
+   app.save();
+
+   app.editModule('legacy-module-1-2');
+   assert.deepEqual(app.field('protection').children.map((child) => child.attrs.value),
+      ['', 'r1', 'r2'], 'only RCD switches are offered to a standard group');
+   app.cancel();
 });
 
 test('a free module can connect to an RCD as well as to a circuit breaker and takes its color', () => {

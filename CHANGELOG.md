@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.5.2](https://github.com/Levdbas/groepenkaart-generator/compare/2.5.1...2.5.2) (2026-12-21)
+
+
+### 🐛 Bug Fixes
+
+* distinguish RCBOs from RCD assignments ([cc8e3ad](https://github.com/Levdbas/groepenkaart-generator/commit/cc8e3ad26937957fd630b1fcedf5abca6b961bb3))
+
+## [2.5.1](https://github.com/Levdbas/groepenkaart-generator/compare/2.5.0...2.5.1) (2026-12-21)
+
+
+### 🐛 Bug Fixes
+
+* update width for "other" modules to be a max of 5 instead of 4. ([9474400](https://github.com/Levdbas/groepenkaart-generator/commit/9474400fe957ba26711dda10af2dd9a776d7caec))
+
+## [2.5.0](https://github.com/Levdbas/groepenkaart-generator/compare/2.4.0...2.5.0) (2026-11-30)
+
+
+### ⛰️ Features
+
+* update RCD-2P type to include widthRange and adjust related schema and documentation ([8a6e8ce](https://github.com/Levdbas/groepenkaart-generator/commit/8a6e8ce89a1801e8742213aa3eb3eb11b966ca2f))
+
+## [2.4.0](https://github.com/Levdbas/groepenkaart-generator/compare/2.3.0...2.4.0) (2026-11-29)
+
+
+### ⛰️ Features
+
+* implement drag-and-drop functionality for module placement and update related layout logic ([1cc0ca6](https://github.com/Levdbas/groepenkaart-generator/commit/1cc0ca6440c866218af078b3fefda86a584a3302))
+* update MCB-2P type to include widthRange and adjust related schema and tests ([5a78c64](https://github.com/Levdbas/groepenkaart-generator/commit/5a78c64a397a3f8b974b6e2d1fa791ad6bfb155c))
+
 ## [2.3.0](https://github.com/Levdbas/groepenkaart-generator/compare/2.2.0...2.3.0) (2026-11-13)
 
 

@@ -17,9 +17,9 @@
    // Mirrors module-types.md. phases is the nominal phase count; warnings lists the installations a type may flag; protectable: false means it sits upstream of any RCD; mcbLinkable means it can also be connected to an MCB; rcdLinkable means an mcbLinkable type may also be connected to an RCD; widthRange [min, max] lets a module choose its own width (default: width).
    const typeDefinitions = [
       { slug: 'MCB', label: 'Installatieautomaat', description: 'Circuit breaker', phases: 1, width: 1, warnings: ['ev', 'pv', 'battery'] },
-      { slug: 'MCB-2P', label: 'Fornuisgroep', description: 'Range circuit', phases: 2, width: 2, widthRange: [2, 3] },
+      { slug: 'MCB-2P', label: 'Fornuisgroep', description: 'Range circuit', phases: 2, width: 2 },
       { slug: 'MCB-3P', label: 'Krachtgroep', description: '3-phase power circuit', phases: 3, width: 3, widthRange: [3, 4], phaseMode: 'three', warnings: ['ev', 'pv', 'battery'] },
-      { slug: 'RCD-2P', label: 'Aardlekschakelaar 2P', description: 'Residual Current Device', phases: null, width: 2 },
+      { slug: 'RCD-2P', label: 'Aardlekschakelaar 2P', description: 'Residual Current Device', phases: null, width: 2, widthRange: [2, 3] },
       { slug: 'RCD-4P', label: 'Aardlekschakelaar 4P', description: 'Residual Current Device', phases: null, width: 4, phaseMode: 'three' },
       { slug: 'MAINS-2P', label: 'Hoofdschakelaar 2P', description: 'Switch-disconnector or main isolator', phases: 1, width: 2, phaseMode: 'single', protectable: false },
       { slug: 'MAINS-4P', label: 'Hoofdschakelaar 4P', description: 'Switch-disconnector or main isolator', phases: 3, width: 4, widthRange: [2, 4], phaseMode: 'three', protectable: false },
@@ -31,7 +31,7 @@
       { slug: 'KWH-4P', label: 'KWh meter 4P', description: 'Write kWh with a lowercase k', phases: 3, width: 4, mcbLinkable: true },
       { slug: 'SPD', label: 'Overspanningsbeveiliging', description: '', phases: 1, width: 2 },
       { slug: 'SPD-4P', label: 'Overspanningsbeveiliging 3P+N', description: '', phases: 3, width: 4, phaseMode: 'three' },
-      { slug: 'OTHER', label: 'Overige module', description: 'Free module such as a smart module, time clock or distribution block', phases: 1, width: 1, widthRange: [1, 4], mcbLinkable: true, rcdLinkable: true }
+      { slug: 'OTHER', label: 'Overige module', description: 'Free module such as a smart module, time clock or distribution block', phases: 1, width: 1, widthRange: [1, 5], mcbLinkable: true, rcdLinkable: true }
    ];
    const typesBySlug = Object.fromEntries(typeDefinitions.map(function (definition) { return [definition.slug, definition]; }));
    const moduleTypes = {

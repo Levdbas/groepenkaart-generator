@@ -22,6 +22,7 @@
    const specialInstallationTypes = schema.specialInstallationTypes;
    const share = window.GroepenkaartShare;
    const protectiveTypes = ['RCD-2P', 'RCD-4P', 'RCBO-2P', 'RCBO-4P'];
+   const rcdTypes = ['RCD-2P', 'RCD-4P'];
    const circuitTypes = ['MCB', 'MCB-2P', 'MCB-3P', 'RCBO-2P', 'RCBO-4P'];
    const mcbLinkTargets = circuitTypes;
    const mainsTypes = ['MAINS-2P', 'MAINS-4P'];
@@ -235,8 +236,8 @@
       if (!moduleTypes.protectable(type)) return false;
       if (kwhTypes.includes(type)) return mainsTypes.includes(target.type) || mcbLinkTargets.includes(target.type);
       if (kwhTypes.includes(target.type)) return !protectiveTypes.includes(type) || kwhMeterTargetsMains(target);
-      if (!moduleTypes.mcbLinkable(type)) return isProtective(target);
-      return mcbLinkTargets.includes(target.type) || (moduleTypes.rcdLinkable(type) && isProtective(target));
+      if (!moduleTypes.mcbLinkable(type)) return rcdTypes.includes(target.type);
+      return mcbLinkTargets.includes(target.type) || (moduleTypes.rcdLinkable(type) && rcdTypes.includes(target.type));
    }
 
    function createsProtectionCycle(sourceId, target) {
